@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.9",
+    "version": "1.1.0",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -20,7 +20,7 @@ const mangayomiSources = [
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "WordPress novel host. Series index plus REST search.",
-    "pkgPath": "novel/src/en/writingclass_v109.js"
+    "pkgPath": "novel/src/en/writingclass_v110.js"
   }
 ];
 
@@ -302,11 +302,20 @@ class DefaultExtension extends MProvider {
   cleanHtmlContent(html) {
     const doc = new Document(String(html));
     const paras = doc.select("p").map((node) => node.text);
-    return paras
-      .map((text) => this.decodeEntities(text).replace(/\u00a0/g, " ").trim())
-      .filter((text) => text.length > 0)
-      .map((text) => "<p>" + text + "</p>")
-      .join("\n");
+    const clean = [];
+    for (let i = 0; i < paras.length; i++) {
+      let text = this.decodeEntities(paras[i]).replace(/\u00a0/g, " ").trim();
+      if (!text) continue;
+      // Site injects pagination/bonus labels as standalone paragraphs.
+      if (/^\d+\s*\/\s*\d+$/.test(text)) continue;
+      if (/^chapter\s+\d+$/i.test(text)) continue;
+      if (/^\+\d+\s+bonus$/i.test(text)) continue;
+      // Drop trailing reference numbers like "He left. 1".
+      text = text.replace(/\s+\d{1,2}$/, "").trim();
+      if (!text) continue;
+      clean.push("<p>" + text + "</p>");
+    }
+    return clean.join("\n");
   }
 
   getFilterList() {
