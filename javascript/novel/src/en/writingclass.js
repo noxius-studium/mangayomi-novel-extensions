@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -125,7 +125,27 @@ class DefaultExtension extends MProvider {
   }
 
   async getLatestUpdates(page) {
-    return await this.getPopular(page);
+    const url = this.source.baseUrl +
+      "/wp-json/wp/v2/posts?orderby=date&order=desc&per_page=20&page=" + page +
+      "&_fields=link,title";
+    const body = await this.requestText(url);
+    const payload = JSON.parse(body);
+    const list = [];
+    const seen = new Set();
+    for (const item of payload) {
+      if (!item.link) continue;
+      const slug = item.link.replace(/\/$/, "").split("/").slice(-1)[0];
+      const seriesSlug = slug.replace(/-\d+$/, "");
+      if (!seriesSlug || seen.has(seriesSlug)) continue;
+      seen.add(seriesSlug);
+      const title = this.decodeEntities(item.title.rendered).replace(/\s+\d+$/, "");
+      list.push({
+        name: title,
+        link: this.source.baseUrl + "/series/" + seriesSlug + "/",
+        imageUrl: ""
+      });
+    }
+    return { list, hasNextPage: list.length > 0 };
   }
 
   async search(query, page) {
@@ -147,16 +167,24 @@ class DefaultExtension extends MProvider {
     } catch (error) {
       list = [];
     }
-    if (list.length === 0 && query) {
-      // Fallback: filter the series archive when REST search is unavailable.
-      const archive = await this.requestDoc(
-        this.source.baseUrl + "/series/"
-      );
-      this.parseSeriesList(archive).forEach((item) => {
-        if (item.name.toLowerCase().includes(query.toLowerCase())) {
-          list.push(item);
+    const seenNames = new Set(list.map((item) => item.name.toLowerCase()));
+    for (let archivePage = 1; archivePage <= 3; archivePage++) {
+      try {
+        const archiveUrl = archivePage <= 1
+          ? this.source.baseUrl + "/series/"
+          : this.source.baseUrl + "/series/page/" + archivePage + "/";
+        const archive = await this.requestDoc(archiveUrl);
+        for (const item of this.parseSeriesList(archive)) {
+          const key = item.name.toLowerCase();
+          if (!seenNames.has(key) && key.includes(query.toLowerCase())) {
+            seenNames.add(key);
+            list.push(item);
+          }
         }
-      });
+      } catch (error) {
+        // Keep whatever the REST search already returned.
+      }
+      if (list.length >= 20) break;
     }
     return { list, hasNextPage: list.length > 0 };
   }
