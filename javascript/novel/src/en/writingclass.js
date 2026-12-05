@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -151,6 +151,10 @@ class DefaultExtension extends MProvider {
   async search(query, page) {
     const normalized = String(query || "").replace(/[’']s\b/g, "").replace(/[’']/g, "");
     const tokens = normalized.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+    // Short stems absorb one-letter typos (e.g. "alex" -> "ale" -> "Alec").
+    const stems = Array.from(new Set(
+      tokens.map((t) => t.slice(0, 3)).filter((t) => t.length >= 3)
+    ));
     const found = new Map();
 
     const add = (item) => {
@@ -161,6 +165,7 @@ class DefaultExtension extends MProvider {
 
     const restQueries = [query];
     for (const token of tokens) restQueries.push(token);
+    for (const stem of stems) restQueries.push(stem);
     for (const term of restQueries) {
       try {
         const url = this.source.baseUrl +
@@ -189,7 +194,9 @@ class DefaultExtension extends MProvider {
         const archive = await this.requestDoc(archiveUrl);
         for (const item of this.parseSeriesList(archive)) {
           const name = item.name.toLowerCase();
-          const score = tokens.filter((token) => name.includes(token)).length;
+          const exact = tokens.filter((token) => name.includes(token)).length;
+          const fuzzy = stems.filter((stem) => name.includes(stem)).length;
+          const score = exact * 2 + fuzzy;
           if (score > 0) add({ ...item, score });
         }
       } catch (error) {
