@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -149,43 +149,57 @@ class DefaultExtension extends MProvider {
   }
 
   async search(query, page) {
-    const url = this.source.baseUrl +
-      "/wp-json/wp/v2/search?search=" + encodeURIComponent(query) +
-      "&per_page=20&page=" + page;
-    let list = [];
-    try {
-      const body = await this.requestText(url);
-      const payload = JSON.parse(body);
-      for (const item of payload) {
-        if (item.subtype !== "series" || !item.url) continue;
-        list.push({
-          name: this.decodeEntities(item.title),
-          link: this.absolute(item.url),
-          imageUrl: ""
-        });
+    const normalized = String(query || "").replace(/[’']s\b/g, "").replace(/[’']/g, "");
+    const tokens = normalized.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+    const found = new Map();
+
+    const add = (item) => {
+      if (!item || !item.name || !item.link) return;
+      const key = item.link.toLowerCase();
+      if (!found.has(key)) found.set(key, item);
+    };
+
+    const restQueries = [query];
+    for (const token of tokens) restQueries.push(token);
+    for (const term of restQueries) {
+      try {
+        const url = this.source.baseUrl +
+          "/wp-json/wp/v2/search?search=" + encodeURIComponent(term) +
+          "&per_page=20&page=" + page;
+        const payload = JSON.parse(await this.requestText(url));
+        for (const item of payload) {
+          if (item.subtype !== "series" || !item.url) continue;
+          add({
+            name: this.decodeEntities(item.title),
+            link: this.absolute(item.url),
+            imageUrl: "",
+            score: 2
+          });
+        }
+      } catch (error) {
+        // Try the next term.
       }
-    } catch (error) {
-      list = [];
     }
-    const seenNames = new Set(list.map((item) => item.name.toLowerCase()));
-    for (let archivePage = 1; archivePage <= 3; archivePage++) {
+
+    for (let archivePage = 1; archivePage <= 5; archivePage++) {
       try {
         const archiveUrl = archivePage <= 1
           ? this.source.baseUrl + "/series/"
           : this.source.baseUrl + "/series/page/" + archivePage + "/";
         const archive = await this.requestDoc(archiveUrl);
         for (const item of this.parseSeriesList(archive)) {
-          const key = item.name.toLowerCase();
-          if (!seenNames.has(key) && key.includes(query.toLowerCase())) {
-            seenNames.add(key);
-            list.push(item);
-          }
+          const name = item.name.toLowerCase();
+          const score = tokens.filter((token) => name.includes(token)).length;
+          if (score > 0) add({ ...item, score });
         }
       } catch (error) {
-        // Keep whatever the REST search already returned.
+        // Keep the results gathered so far.
       }
-      if (list.length >= 20) break;
     }
+
+    const list = Array.from(found.values())
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name))
+      .slice(0, 30);
     return { list, hasNextPage: list.length > 0 };
   }
 
