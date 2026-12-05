@@ -1274,5 +1274,27 @@
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "Ported from IReader wuxiaworldsiteco: batch entry targets DateParser.kt, behaviour taken from companion WuxiaWorld.kt (ajax-story.ajax cards, get-full-list.ajax chapters)."
+  },
+  {
+    "name": "Writingclass",
+    "id": 2664338212,
+    "baseUrl": "https://writingclass.applykrdoo.com",
+    "lang": "en",
+    "typeSource": "single",
+    "iconUrl": "https://www.google.com/s2/favicons?sz=256&domain=https://writingclass.applykrdoo.com/",
+    "dateFormat": "",
+    "dateFormatLocale": "",
+    "isNsfw": false,
+    "hasCloudflare": true,
+    "sourceCodeUrl": "https://raw.githubusercontent.com/noxius-studium/mangayomi-novel-extensions/refs/heads/main/javascript/novel/src/en/writingclass.js",
+    "apiUrl": "",
+    "version": "1.0.0",
+    "isManga": false,
+    "itemType": 2,
+    "isFullData": false,
+    "appMinVerReq": "0.5.0",
+    "additionalParams": "",
+    "sourceCodeLanguage": 1,
+    "notes": "WordPress novel host. Series index plus REST search."
   }
 ]
