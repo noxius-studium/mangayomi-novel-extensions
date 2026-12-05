@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -20,7 +20,7 @@ const mangayomiSources = [
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "WordPress novel host. Series index plus REST search.",
-    "pkgPath": "novel/src/en/writingclass.js"
+    "pkgPath": "novel/src/en/writingclass_v107.js"
   }
 ];
 
