@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -20,7 +20,7 @@ const mangayomiSources = [
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "WordPress novel host. Series index plus REST search.",
-    "pkgPath": "novel/src/en/writingclass_v107.js"
+    "pkgPath": "novel/src/en/writingclass_v108.js"
   }
 ];
 
@@ -259,7 +259,7 @@ class DefaultExtension extends MProvider {
           "&_fields=content";
         const payload = JSON.parse(await this.requestText(api));
         if (payload.length > 0 && payload[0].content && payload[0].content.rendered) {
-          return payload[0].content.rendered;
+          return this.cleanHtmlContent(payload[0].content.rendered);
         }
       } catch (error) {
         // Fall back to parsing the chapter page HTML.
@@ -270,7 +270,7 @@ class DefaultExtension extends MProvider {
       doc.selectFirst(".epcontent.entry-content") ||
       doc.selectFirst(".entry-content");
     if (!body) throw new Error("Content not found: " + url);
-    return body.outerHtml;
+    return this.cleanHtmlContent(body.outerHtml);
   }
 
   cleanHtmlContent(html) {
@@ -279,7 +279,8 @@ class DefaultExtension extends MProvider {
     return paras
       .map((text) => this.decodeEntities(text).replace(/\u00a0/g, " ").trim())
       .filter((text) => text.length > 0)
-      .join("\n\n");
+      .map((text) => "<p>" + text + "</p>")
+      .join("\n");
   }
 
   getFilterList() {

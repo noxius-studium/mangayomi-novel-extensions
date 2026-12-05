@@ -1373,9 +1373,9 @@
       "dateFormatLocale": "",
       "isNsfw": false,
       "hasCloudflare": true,
-      "sourceCodeUrl": "https://raw.githubusercontent.com/noxius-studium/mangayomi-novel-extensions/main/javascript/novel/src/en/writingclass_v107.js",
+      "sourceCodeUrl": "https://raw.githubusercontent.com/noxius-studium/mangayomi-novel-extensions/main/javascript/novel/src/en/writingclass_v108.js",
       "apiUrl": "",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "isManga": false,
       "itemType": 2,
       "isFullData": false,
@@ -1383,7 +1383,7 @@
       "additionalParams": "",
       "sourceCodeLanguage": 1,
       "notes": "WordPress novel host. Series index plus REST search.",
-      "sourceFile": "javascript/novel/src/en/writingclass_v107.js"
+      "sourceFile": "javascript/novel/src/en/writingclass_v108.js"
     }
   ]
 }
