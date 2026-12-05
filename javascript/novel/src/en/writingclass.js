@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -244,6 +244,20 @@ class DefaultExtension extends MProvider {
   }
 
   async getHtmlContent(name, url) {
+    const slug = String(url).replace(/\/$/, "").split("/").slice(-1)[0];
+    if (slug) {
+      try {
+        const api = this.source.baseUrl +
+          "/wp-json/wp/v2/posts?slug=" + encodeURIComponent(slug) +
+          "&_fields=content";
+        const payload = JSON.parse(await this.requestText(api));
+        if (payload.length > 0 && payload[0].content && payload[0].content.rendered) {
+          return payload[0].content.rendered;
+        }
+      } catch (error) {
+        // Fall back to parsing the chapter page HTML.
+      }
+    }
     const doc = await this.requestDoc(url);
     const body = doc.selectFirst(".read-content") ||
       doc.selectFirst(".epcontent.entry-content") ||
@@ -255,7 +269,10 @@ class DefaultExtension extends MProvider {
   cleanHtmlContent(html) {
     const doc = new Document(String(html));
     const paras = doc.select("p").map((node) => node.text);
-    return paras.filter((text) => text && text.trim().length > 0 && text.trim() !== "\u00a0").join("\n\n");
+    return paras
+      .map((text) => this.decodeEntities(text).replace(/\u00a0/g, " ").trim())
+      .filter((text) => text.length > 0)
+      .join("\n\n");
   }
 
   getFilterList() {

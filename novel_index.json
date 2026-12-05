@@ -1288,7 +1288,7 @@
     "hasCloudflare": true,
     "sourceCodeUrl": "https://raw.githubusercontent.com/noxius-studium/mangayomi-novel-extensions/main/javascript/novel/src/en/writingclass.js",
     "apiUrl": "",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
