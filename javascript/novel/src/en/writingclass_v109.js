@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -20,7 +20,7 @@ const mangayomiSources = [
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "WordPress novel host. Series index plus REST search.",
-    "pkgPath": "novel/src/en/writingclass_v108.js"
+    "pkgPath": "novel/src/en/writingclass_v109.js"
   }
 ];
 
@@ -121,7 +121,7 @@ class DefaultExtension extends MProvider {
       : this.source.baseUrl + "/series/page/" + page + "/";
     const doc = await this.requestDoc(url);
     const list = this.parseSeriesList(doc);
-    return { list, hasNextPage: list.length > 0 && !!doc.selectFirst(".pagination a.next") };
+    return { list: list, hasNextPage: list.length > 0 && !!doc.selectFirst(".pagination a.next") };
   }
 
   async getLatestUpdates(page) {
@@ -131,13 +131,13 @@ class DefaultExtension extends MProvider {
     const body = await this.requestText(url);
     const payload = JSON.parse(body);
     const list = [];
-    const seen = new Set();
+    const seen = {};
     for (const item of payload) {
       if (!item.link) continue;
       const slug = item.link.replace(/\/$/, "").split("/").slice(-1)[0];
       const seriesSlug = slug.replace(/-\d+$/, "");
-      if (!seriesSlug || seen.has(seriesSlug)) continue;
-      seen.add(seriesSlug);
+      if (!seriesSlug || seen[seriesSlug]) continue;
+      seen[seriesSlug] = true;
       const title = this.decodeEntities(item.title.rendered).replace(/\s+\d+$/, "");
       list.push({
         name: title,
@@ -145,34 +145,45 @@ class DefaultExtension extends MProvider {
         imageUrl: ""
       });
     }
-    return { list, hasNextPage: list.length > 0 };
+    return { list: list, hasNextPage: list.length > 0 };
   }
 
   async search(query, page) {
     const normalized = String(query || "").replace(/[’']s\b/g, "").replace(/[’']/g, "");
-    const tokens = normalized.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
-    // Short stems absorb one-letter typos (e.g. "alex" -> "ale" -> "Alec").
-    const stems = Array.from(new Set(
-      tokens.map((t) => t.slice(0, 3)).filter((t) => t.length >= 3)
-    ));
-    const found = new Map();
+    const tokens = [];
+    const stems = [];
+    const words = normalized.toLowerCase().split(/\s+/);
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      if (word.length >= 3) {
+        tokens.push(word);
+        const stem = word.slice(0, 3);
+        if (stems.indexOf(stem) < 0) stems.push(stem);
+      }
+    }
 
+    const results = [];
+    const seen = {};
     const add = (item) => {
       if (!item || !item.name || !item.link) return;
       const key = item.link.toLowerCase();
-      if (!found.has(key)) found.set(key, item);
+      if (seen[key]) return;
+      seen[key] = true;
+      results.push(item);
     };
 
-    const restQueries = [query];
-    for (const token of tokens) restQueries.push(token);
-    for (const stem of stems) restQueries.push(stem);
-    for (const term of restQueries) {
+    const terms = [query];
+    for (let i = 0; i < tokens.length; i++) terms.push(tokens[i]);
+    for (let i = 0; i < stems.length; i++) terms.push(stems[i]);
+
+    for (let i = 0; i < terms.length; i++) {
       try {
         const url = this.source.baseUrl +
-          "/wp-json/wp/v2/search?search=" + encodeURIComponent(term) +
+          "/wp-json/wp/v2/search?search=" + encodeURIComponent(terms[i]) +
           "&per_page=20&page=" + page;
         const payload = JSON.parse(await this.requestText(url));
-        for (const item of payload) {
+        for (let j = 0; j < payload.length; j++) {
+          const item = payload[j];
           if (item.subtype !== "series" || !item.url) continue;
           add({
             name: this.decodeEntities(item.title),
@@ -192,22 +203,37 @@ class DefaultExtension extends MProvider {
           ? this.source.baseUrl + "/series/"
           : this.source.baseUrl + "/series/page/" + archivePage + "/";
         const archive = await this.requestDoc(archiveUrl);
-        for (const item of this.parseSeriesList(archive)) {
+        const items = this.parseSeriesList(archive);
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
           const name = item.name.toLowerCase();
-          const exact = tokens.filter((token) => name.includes(token)).length;
-          const fuzzy = stems.filter((stem) => name.includes(stem)).length;
+          let exact = 0;
+          let fuzzy = 0;
+          for (let j = 0; j < tokens.length; j++) {
+            if (name.indexOf(tokens[j]) >= 0) exact++;
+          }
+          for (let j = 0; j < stems.length; j++) {
+            if (name.indexOf(stems[j]) >= 0) fuzzy++;
+          }
           const score = exact * 2 + fuzzy;
-          if (score > 0) add({ ...item, score });
+          if (score > 0) {
+            add({
+              name: item.name,
+              link: item.link,
+              imageUrl: item.imageUrl,
+              score: score
+            });
+          }
         }
       } catch (error) {
         // Keep the results gathered so far.
       }
     }
 
-    const list = Array.from(found.values())
-      .sort((a, b) => (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name))
-      .slice(0, 30);
-    return { list, hasNextPage: list.length > 0 };
+    results.sort((a, b) =>
+      (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name));
+    const list = results.slice(0, 30);
+    return { list: list, hasNextPage: list.length > 0 };
   }
 
   async getDetail(url) {
