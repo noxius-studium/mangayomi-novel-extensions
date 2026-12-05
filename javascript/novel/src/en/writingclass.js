@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -80,6 +80,16 @@ class DefaultExtension extends MProvider {
     return new Document(await this.requestText(url));
   }
 
+  decodeEntities(value) {
+    return String(value || "")
+      .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code, 10)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&nbsp;/g, " ");
+  }
+
   absolute(href) {
     if (!href) return "";
     if (href.startsWith("//")) return "https:" + href;
@@ -97,7 +107,7 @@ class DefaultExtension extends MProvider {
       let imageUrl = img ? img.attr("src") : "";
       if (imageUrl.startsWith("//")) imageUrl = "https:" + imageUrl;
       list.push({
-        name: titleNode.attr("title") || titleNode.text,
+        name: this.decodeEntities(titleNode.attr("title") || titleNode.text),
         link: this.absolute(linkNode.getHref),
         imageUrl
       });
@@ -122,15 +132,30 @@ class DefaultExtension extends MProvider {
     const url = this.source.baseUrl +
       "/wp-json/wp/v2/search?search=" + encodeURIComponent(query) +
       "&per_page=20&page=" + page;
-    const body = await this.requestText(url);
-    const payload = JSON.parse(body);
-    const list = [];
-    for (const item of payload) {
-      if (item.subtype !== "series" || !item.url) continue;
-      list.push({
-        name: item.title,
-        link: this.absolute(item.url),
-        imageUrl: ""
+    let list = [];
+    try {
+      const body = await this.requestText(url);
+      const payload = JSON.parse(body);
+      for (const item of payload) {
+        if (item.subtype !== "series" || !item.url) continue;
+        list.push({
+          name: this.decodeEntities(item.title),
+          link: this.absolute(item.url),
+          imageUrl: ""
+        });
+      }
+    } catch (error) {
+      list = [];
+    }
+    if (list.length === 0 && query) {
+      // Fallback: filter the series archive when REST search is unavailable.
+      const archive = await this.requestDoc(
+        this.source.baseUrl + "/series/"
+      );
+      this.parseSeriesList(archive).forEach((item) => {
+        if (item.name.toLowerCase().includes(query.toLowerCase())) {
+          list.push(item);
+        }
       });
     }
     return { list, hasNextPage: list.length > 0 };
@@ -143,7 +168,11 @@ class DefaultExtension extends MProvider {
     const coverNode = doc.selectFirst(".mdthumb img[src]") || doc.selectFirst('img[itemprop="image"]');
     let cover = coverNode ? coverNode.attr("src") : "";
     if (cover.startsWith("//")) cover = "https:" + cover;
-    const description = doc.selectFirst(".contexcerpt p").text;
+    const descriptionNode = doc.selectFirst(".contexcerpt p") ||
+      doc.selectFirst(".entry-content p") ||
+      doc.selectFirst(".desc p") ||
+      doc.selectFirst(".summary p");
+    const description = descriptionNode ? descriptionNode.text : "";
 
     const chapters = [];
     doc.select(".eplister ul li").forEach((item) => {
