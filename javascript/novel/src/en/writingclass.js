@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -245,7 +245,9 @@ class DefaultExtension extends MProvider {
 
   async getHtmlContent(name, url) {
     const doc = await this.requestDoc(url);
-    const body = doc.selectFirst(".read-content");
+    const body = doc.selectFirst(".read-content") ||
+      doc.selectFirst(".epcontent.entry-content") ||
+      doc.selectFirst(".entry-content");
     if (!body) throw new Error("Content not found: " + url);
     return body.outerHtml;
   }
