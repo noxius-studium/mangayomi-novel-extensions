@@ -12,7 +12,7 @@ const mangayomiSources = [
     "hasCloudflare": true,
     "sourceCodeUrl": "",
     "apiUrl": "",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "isManga": false,
     "itemType": 2,
     "isFullData": false,
@@ -20,7 +20,7 @@ const mangayomiSources = [
     "additionalParams": "",
     "sourceCodeLanguage": 1,
     "notes": "WordPress novel host. Series index plus REST search.",
-    "pkgPath": "novel/src/en/writingclass_v111.js"
+    "pkgPath": "novel/src/en/writingclass_v112.js"
   }
 ];
 
@@ -285,7 +285,7 @@ class DefaultExtension extends MProvider {
           "&_fields=content";
         const payload = JSON.parse(await this.requestText(api));
         if (payload.length > 0 && payload[0].content && payload[0].content.rendered) {
-          return this.cleanHtmlContent(payload[0].content.rendered);
+          return this.withChapterMarkers(this.cleanHtmlContent(payload[0].content.rendered), url);
         }
       } catch (error) {
         // Fall back to parsing the chapter page HTML.
@@ -296,7 +296,7 @@ class DefaultExtension extends MProvider {
       doc.selectFirst(".epcontent.entry-content") ||
       doc.selectFirst(".entry-content");
     if (!body) throw new Error("Content not found: " + url);
-    return this.cleanHtmlContent(body.outerHtml);
+    return this.withChapterMarkers(this.cleanHtmlContent(body.outerHtml), url);
   }
 
   cleanHtmlContent(html) {
@@ -311,12 +311,22 @@ class DefaultExtension extends MProvider {
       if (/^chapter\s+\d+$/i.test(text)) continue;
       if (/^\+\d+\s+bonus$/i.test(text)) continue;
       if (/^\d{1,2}$/.test(text)) continue;
-      // Drop trailing reference numbers like "He left. 1".
+      // Drop footnote markers like "(1)" and trailing reference numbers.
+      text = text.replace(/\s*\(\d{1,2}\)\s*/g, " ").trim();
       text = text.replace(/\s+\d{1,2}$/, "").trim();
       if (!text) continue;
       clean.push("<p>" + text + "</p>");
     }
     return clean.join("\n");
+  }
+
+  withChapterMarkers(html, url) {
+    const slug = String(url).replace(/\/$/, "").split("/").slice(-1)[0];
+    const match = slug.match(/-(\d+)$/);
+    if (!match) return html;
+    const number = match[1];
+    return "<p>Chapter " + number + "</p>\n" + html +
+      "\n<p>End of Chapter " + number + "</p>";
   }
 
   getFilterList() {
